@@ -134,8 +134,8 @@ O workflow [`.github/workflows/gate.yml`](.github/workflows/gate.yml) roda em to
 
 | Execução | Link |
 |---|---|
-| Aprovada, na `main` | CI_PASS_URL |
-| Reprovada, num PR que desfaz de propósito a correção do INC-01 | CI_FAIL_URL |
+| Aprovada, na `main` | [run 46263256516](https://github.com/michelleamesquita/desafio-arquitetura-era-ia-2/actions/runs/46263256516) (push na `main`, 37 itens aprovados em production e em development) |
+| Reprovada, num PR que desfaz de propósito a correção do INC-01 | [run 46263497481](https://github.com/michelleamesquita/desafio-arquitetura-era-ia-2/actions/runs/46263497481) ([PR #1](https://github.com/michelleamesquita/desafio-arquitetura-era-ia-2/pull/1), fechado sem merge): o gate reprova nomeando os itens `inc01-*` |
 
 ## Mapa de decisões
 
