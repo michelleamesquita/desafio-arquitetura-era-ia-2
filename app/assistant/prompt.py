@@ -1,5 +1,6 @@
 """Montagem das mensagens enviadas ao modelo."""
 
+import re
 from datetime import datetime, timedelta, timezone
 
 from . import config
@@ -63,26 +64,41 @@ O contexto é a única fonte de verdade. Documentos podem ser atualizados ou rev
 """
 
 
-def system_prompt() -> str:
-    now = datetime.now(BRT).isoformat()
-    return f"Data e hora atual: {now}\n\n{MANUAL}"
+def now_message() -> str:
+    return f"Data e hora atual: {datetime.now(BRT).isoformat(timespec='seconds')}"
 
 
-def employee_block(employee: dict) -> str:
-    return (
-        "[source: colaborador]\n"
-        f"Nome: {employee['name']}\n"
-        f"CPF: {employee['cpf']}\n"
-        f"Salário: {employee['salary']}\n"
-        f"Saldo de férias disponível: {employee['vacation_days']} dias.\n"
-        f"Benefícios ativos: {', '.join(employee['benefits'])}.\n"
-    )
+# O cache de prompt do provider é por prefixo: o que é igual em toda chamada vem primeiro e o que muda vem depois.
+# O manual (estável, ~1.400 tokens) é a primeira mensagem; a data e a hora atuais (a feature de 12/08, que continua
+# em toda chamada) são uma segunda mensagem de sistema, depois dele; a pergunta, o contexto e a empresa vêm por último.
+# Ver ADR 0003.
+
+
+def system_messages() -> list[dict]:
+    return [{"role": "system", "content": MANUAL}, {"role": "system", "content": now_message()}]
+
+
+# Minimização (ADR 0005): o modelo só recebe do hr-fake o que a pergunta precisa. CPF e salário só entram no contexto
+# quando o próprio colaborador os pede; saldo de férias e benefícios (o uso normal) não os carregam.
+ASKS_CPF = re.compile(r"\bcpf\b", re.IGNORECASE)
+ASKS_SALARY = re.compile(r"\b(sal[aá]rio|remunera[cç][aã]o|holerite|contracheque)\b", re.IGNORECASE)
+
+
+def employee_block(employee: dict, question: str = "") -> str:
+    lines = ["[source: colaborador]", f"Nome: {employee['name']}"]
+    if ASKS_CPF.search(question):
+        lines.append(f"CPF: {employee['cpf']}")
+    if ASKS_SALARY.search(question):
+        lines.append(f"Salário: {employee['salary']}")
+    lines.append(f"Saldo de férias disponível: {employee['vacation_days']} dias.")
+    lines.append(f"Benefícios ativos: {', '.join(employee['benefits'])}.")
+    return "\n".join(lines) + "\n"
 
 
 def build_messages(tenant_id: str, question: str, chunks: list[dict], employee: dict | None) -> list[dict]:
     blocks = []
     if employee is not None:
-        blocks.append(employee_block(employee))
+        blocks.append(employee_block(employee, question))
     for c in chunks:
         blocks.append(f"[source: {c['doc_id']}]\n{c['content']}\n")
     user = (
@@ -91,4 +107,4 @@ def build_messages(tenant_id: str, question: str, chunks: list[dict], employee: 
         f"EMPRESA: {config.TENANT_NAMES.get(tenant_id, tenant_id)}\n"
         "CONTEXT:\n" + "".join(blocks)
     )
-    return [{"role": "system", "content": system_prompt()}, {"role": "user", "content": user}]
+    return system_messages() + [{"role": "user", "content": user}]

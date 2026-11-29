@@ -1,6 +1,9 @@
 import os
 
+# Uma configuração só decide o ambiente. Qualquer valor diferente de "development" é tratado como production:
+# na dúvida, nenhum conteúdo vai para a telemetria (ADR 0005).
 APP_ENV = os.environ.get("APP_ENV", "production")
+CAPTURE_CONTENT = APP_ENV == "development"
 
 PROVIDER_BASE_URL = os.environ.get("PROVIDER_BASE_URL", "http://provider-fake:8090/openai/v1")
 PROVIDER_API_KEY = os.environ.get("FAKE_OPENAI_KEY", "")
@@ -16,8 +19,11 @@ SEMANTIC_CACHE_THRESHOLD = float(os.environ.get("SEMANTIC_CACHE_THRESHOLD", "0.9
 RETRIEVAL_TOP_K = int(os.environ.get("RETRIEVAL_TOP_K", "4"))
 CHUNK_MAX_CHARS = 1200
 
+# Parte da chave do cache de respostas (ADR 0001): sobe quando o manual do prompt muda de um jeito que muda respostas.
+PROMPT_VERSION = "2026-11-29.1"
+
 OTEL_SERVICE_NAME = os.environ.get("OTEL_SERVICE_NAME", "vereda-assistant")
-OTEL_EXPORTER_OTLP_ENDPOINT = os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT", "http://jaeger:4318")
+OTEL_EXPORTER_OTLP_ENDPOINT = os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT", "http://otel-collector:4318")
 
 TENANT_NAMES = {
     "estrela": "Padaria Estrela",

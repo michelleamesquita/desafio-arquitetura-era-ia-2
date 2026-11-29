@@ -1,0 +1,51 @@
+# OpenTelemetry Collector da Vereda RH (ADR 0005).
+#
+# A aplicação exporta para cá (OTLP/HTTP, porta 4318) e só o Collector exporta para o Jaeger. É a última barreira antes
+# do backend: redige CPF e salário de qualquer atributo de span ou de evento, em qualquer ambiente, inclusive do que
+# alguém passar a capturar por engano amanhã.
+#
+# Notas de sintaxe (OTTL dentro do YAML):
+# - a instrução inteira fica entre aspas simples e a string OTTL entre aspas duplas;
+# - cada "\" da regex vai dobrado (\\d); o Collector usa RE2: sem lookahead nem lookbehind;
+# - "${...}" é expansão de variável de ambiente do Collector: um grupo de captura da regex se escreve "$${1}".
+
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  transform/redact_pii:
+    error_mode: ignore
+    trace_statements:
+      - context: span
+        statements: &redact
+          # CPF formatado: 418.273.905-61
+          - 'replace_all_patterns(attributes, "value", "\\d{3}\\.\\d{3}\\.\\d{3}-\\d{2}", "[CPF REDIGIDO]")'
+          # CPF só com dígitos
+          - 'replace_all_patterns(attributes, "value", "\\b\\d{11}\\b", "[CPF REDIGIDO]")'
+          # salário com rótulo: "Salário: R$ 4.850,00", "salario de R$ 3200"
+          - 'replace_all_patterns(attributes, "value", "(?i)(sal[aá]rio[^\\n\\d]{0,30})R\\$\\s?[\\d.]+(,\\d{2})?", "$${1}[SALÁRIO REDIGIDO]")'
+          # qualquer valor em reais a partir de 1.000,00 (faixa de remuneração), com ou sem rótulo
+          - 'replace_all_patterns(attributes, "value", "R\\$\\s?\\d{1,3}(\\.\\d{3})+(,\\d{2})?", "[VALOR REDIGIDO]")'
+      - context: spanevent
+        statements: *redact
+  batch:
+    timeout: 1s
+
+exporters:
+  otlphttp/jaeger:
+    endpoint: http://jaeger:4318
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [transform/redact_pii, batch]
+      exporters: [otlphttp/jaeger]
+  telemetry:
+    metrics:
+      level: none
+    logs:
+      level: info

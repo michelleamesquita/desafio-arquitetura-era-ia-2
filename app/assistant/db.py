@@ -28,20 +28,28 @@ CREATE TABLE IF NOT EXISTS chunks (
     embedding VECTOR({config.EMBEDDING_DIMENSIONS}) NOT NULL
 );
 
+-- Cache de respostas (ADR 0001). `tenant_id` e `scope` (versão do índice da empresa + modelo + prompt) fazem parte
+-- da chave: uma resposta nunca é lida fora da empresa e da versão da base em que foi gerada.
 CREATE TABLE IF NOT EXISTS answer_cache (
     cache_key  TEXT PRIMARY KEY,
+    tenant_id  TEXT NOT NULL,
+    scope      TEXT NOT NULL,
     question   TEXT NOT NULL,
     response   JSONB NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+CREATE INDEX IF NOT EXISTS answer_cache_tenant_scope ON answer_cache (tenant_id, scope);
 
 CREATE TABLE IF NOT EXISTS semantic_cache (
     id         BIGSERIAL PRIMARY KEY,
+    tenant_id  TEXT NOT NULL,
+    scope      TEXT NOT NULL,
     question   TEXT NOT NULL,
     embedding  VECTOR({config.EMBEDDING_DIMENSIONS}) NOT NULL,
     response   JSONB NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+CREATE INDEX IF NOT EXISTS semantic_cache_tenant_scope ON semantic_cache (tenant_id, scope);
 """
 
 

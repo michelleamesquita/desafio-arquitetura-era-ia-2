@@ -1,4 +1,8 @@
-"""Traces da aplicação, exportados por OTLP/HTTP."""
+"""Traces da aplicação, exportados por OTLP/HTTP para o OpenTelemetry Collector (ADR 0005).
+
+Só o Collector exporta para o Jaeger. A aplicação decide o que capturar; o Collector é a última barreira antes do
+backend (redige CPF e salário de qualquer atributo, em qualquer ambiente).
+"""
 
 from opentelemetry import trace
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
@@ -19,3 +23,12 @@ def setup() -> None:
 
 
 tracer = trace.get_tracer("assistant")
+
+
+def record_content(span, key: str, value) -> None:
+    """Conteúdo (pergunta, mensagens ao modelo, resposta) só vai ao trace em development.
+
+    Fica num único lugar para a política ser uma só: qualquer ambiente diferente de `development` não captura nada.
+    """
+    if config.CAPTURE_CONTENT:
+        span.set_attribute(key, value)

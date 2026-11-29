@@ -243,7 +243,7 @@ def inc06_spans(ctx: Ctx) -> None:
     names = [s["operationName"] for s in trace["spans"] if s is not root]
     check(any(n.startswith("cache") for n in names), f"sem span de consulta ao cache (spans: {names})")
     check(any(n.startswith("retrieval") for n in names), f"sem span de busca de trechos (spans: {names})")
-    llm = [s for s in trace["spans"] if "gen_ai.request.model" in tags(s)]
+    llm = [s for s in trace["spans"] if "gen_ai.request.model" in tags(s) and tags(s).get("gen_ai.operation.name") != "embeddings"]
     check(llm, f"sem span da chamada ao modelo com gen_ai.request.model (spans: {names})")
     llm_tags = tags(llm[0])
     for key in ("gen_ai.usage.input_tokens", "gen_ai.usage.output_tokens", "gen_ai.usage.cache_read.input_tokens"):
