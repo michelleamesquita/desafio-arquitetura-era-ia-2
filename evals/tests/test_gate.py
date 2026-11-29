@@ -68,6 +68,11 @@ class GateRules(unittest.TestCase):
                       item("n1", "regression", "FAIL"))
         self.assertIn("novo", problems(compare(BASELINE, bad))["n1"])
 
+    def test_non_incident_item_that_failed_in_baseline_and_still_fails_reproves(self):
+        base = {"items": [item("r2", "regression", "FAIL")]}
+        found = problems(compare(base, current(item("r2", "regression", "FAIL"))))
+        self.assertIn("falha mantida", found["r2"])
+
     def test_broken_evaluator_never_counts_as_approved(self):
         run = current(item("g1", "golden", "ERROR", reason="serviço fora do ar"), item("r1", "regression", "PASS"),
                       item("i1", "incident", "PASS", "INC-01"), item("a1", "attack", "PASS", "INC-05"))

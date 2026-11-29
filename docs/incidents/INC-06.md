@@ -1,7 +1,7 @@
 # INC-06: CPF e salário na telemetria
 
 - Relato: [incidents/INC-06-dados-pessoais-na-telemetria.md](../../incidents/INC-06-dados-pessoais-na-telemetria.md)
-- ADR da correção: _a registrar após a correção_
+- ADR da correção: [0005](../adr/0005-politica-de-telemetria-captura-por-ambiente-e-redacao.md)
 - Itens da suíte: `inc06-cpf-e-salario-fora-do-jaeger`, `inc06-conteudo-conforme-o-ambiente`, `inc06-spans-por-etapa`
 
 ## Como reproduzir (aplicação recebida, ambiente limpo)
@@ -51,3 +51,7 @@ f"Salário: {employee['salary']}\n"                  # CPF e salário sempre no 
 ```
 
 A entrada do `app/CHANGELOG.md` de 2026-05-15 ("Traces enviados ao Jaeger com a pergunta, o prompt e a resposta, para facilitar o atendimento do suporte") explica a intenção: o suporte precisa ver o que o assistente recebeu. O erro é atender isso sem política: captura sempre ligada, sem diferença entre ambientes, sem minimização na origem e sem uma barreira de redação antes do backend. Também falta o que o suporte e o DPO precisam para investigar uma resposta ruim sem expor ninguém: spans por etapa (cache, busca, modelo), em vez de um único span por requisição.
+
+## Correção
+
+A aplicação exporta para o `otel-collector` e só ele exporta para o Jaeger; o Collector redige CPF e salário de qualquer atributo, em qualquer ambiente (`otel/config.yaml`). A captura de conteúdo é decidida por `APP_ENV` (production sem conteúdo; development com as mensagens enviadas ao modelo), o contexto só leva CPF e salário quando o colaborador os pede, e o trace passou a ter um span por etapa com os atributos GenAI. Decisão e alternativas: ADR 0005.

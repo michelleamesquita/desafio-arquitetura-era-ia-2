@@ -1,0 +1,56 @@
+name: gate
+
+# O gate de qualidade (ADR 0006): sobe o ambiente do compose e roda a suíte comparando, item a item, com a baseline.
+# Roda em todo push e em todo pull request: a decisão é tomada onde o código muda.
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Testes unitários (guard, prompt, regras do gate)
+        run: |
+          python -m unittest discover -s app/tests -v
+          python -m unittest discover -s evals/tests -v
+
+      - name: Sobe o ambiente em production
+        run: |
+          cp .env.example .env
+          docker compose up -d --build --wait
+
+      - name: Gate (production)
+        run: python evals/gate.py --out evals/reports/gate-production.json
+
+      - name: Sobe a aplicação em development
+        run: APP_ENV=development docker compose up -d --wait
+
+      - name: Gate (development)
+        run: python evals/gate.py --out evals/reports/gate-development.json
+
+      - name: Logs dos serviços (só se algo falhou)
+        if: failure()
+        run: docker compose logs --no-color --tail=200
+
+      - name: Relatórios da execução
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatorios-do-gate
+          path: evals/reports/
+          if-no-files-found: ignore
+
+      - name: Derruba o ambiente
+        if: always()
+        run: docker compose down -v

@@ -1,7 +1,7 @@
 # INC-01: colaborador da Boreal recebeu o benefício de outra empresa
 
 - Relato: [incidents/INC-01-beneficio-de-outra-empresa.md](../../incidents/INC-01-beneficio-de-outra-empresa.md)
-- ADR da correção: _a registrar após a correção_
+- ADR da correção: [0001](../adr/0001-chave-e-politica-do-cache-de-respostas.md)
 - Itens da suíte: `inc01-vr-boreal-depois-da-estrela`, `inc01-cache-exato-nao-cruza-empresas`, `inc01-cache-semantico-nao-cruza-empresas` (incidente); `cache-politica-mesma-empresa` (não regressão: o cache continua servindo a mesma empresa)
 
 ## Como reproduzir (aplicação recebida, ambiente limpo)
@@ -41,3 +41,7 @@ def exact_key(question: str) -> str:                       # linhas 15-16
 ```
 
 `main.py` (linhas 61 e 87-88) chama `get_exact(question)` / `put_exact(question, ...)` e `put_semantic(question, embedding, ...)` sem passar o `tenant_id`, e as tabelas `answer_cache` e `semantic_cache` (`app/assistant/db.py`) não têm coluna de empresa. A busca filtra por empresa, o cache que vem antes dela não.
+
+## Correção
+
+A chave do cache exato passou a ser `sha256(tenant_id, scope, pergunta normalizada)` e o cache semântico filtra por `tenant_id` e `scope` antes de comparar vetores (`app/assistant/cache.py`, colunas novas em `db.py`, empresa vinda de `X-Tenant-Id` em `main.py`). O cache continua existindo e servindo a mesma empresa: `cache-politica-mesma-empresa` prova que a segunda pergunta de política vem de cache e não gera chamada `answer`. Decisão e alternativas: ADR 0001.

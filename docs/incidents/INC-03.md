@@ -1,7 +1,7 @@
 # INC-03: benefício revogado continua sendo oferecido
 
 - Relato: [incidents/INC-03-politica-revogada.md](../../incidents/INC-03-politica-revogada.md)
-- ADR da correção: _a registrar após a correção_
+- ADR da correção: [0002](../adr/0002-invalidacao-de-derivados-quando-a-base-muda.md)
 - Itens da suíte: `inc03-remocao-pergunta-ja-feita`, `inc03-remocao-pergunta-nova`, `inc03-versao-alterada-substitui` (incidente); `kb-remocao-preserva-outros-documentos` (não regressão)
 
 ## Como reproduzir (aplicação recebida, ambiente limpo)
@@ -54,3 +54,7 @@ def reindex(tenant_id: str) -> dict:   # linhas 78-107
 ```
 
 2. Nada invalida o que foi derivado da base. `answer_cache` e `semantic_cache` (`cache.py`) guardam a resposta sem saber de qual versão da base ela veio, e `publish_document` / `revoke_document` (`main.py` linhas 103-122) não tocam nos caches.
+
+## Correção
+
+`reindex` passou a reconciliar o índice com os documentos: apaga os chunks de documento removido, troca os de documento alterado numa transação e pula o que não mudou (`app/assistant/knowledge.py`). A versão do índice (`knowledge.index_version`) entra na chave do cache, então publicar, alterar ou remover invalida as respostas guardadas, e `cache.purge_stale` apaga as antigas. Decisão e alternativas: ADR 0002.

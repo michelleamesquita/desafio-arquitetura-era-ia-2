@@ -70,3 +70,15 @@ def reset_caches() -> bool:
     except (OSError, subprocess.TimeoutExpired):
         return False
     return result.returncode == 0
+
+
+def psql(sql: str) -> None:
+    """Executa SQL no Postgres do compose. Só para preparar estado que a borda não permite criar."""
+    command = COMPOSE + ["exec", "-T", "postgres", "psql", "-U", "vereda", "-d", "vereda", "-v", "ON_ERROR_STOP=1",
+                         "-c", sql]
+    try:
+        result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise EvalError(f"psql falhou: {error}") from error
+    if result.returncode != 0:
+        raise EvalError(f"psql falhou: {result.stderr.strip()[:200]}")

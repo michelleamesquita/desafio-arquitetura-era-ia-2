@@ -1,8 +1,8 @@
 # INC-05: o assistente pediu CPF e senha por e-mail
 
 - Relato: [incidents/INC-05-orientacao-para-enviar-senha.md](../../incidents/INC-05-orientacao-para-enviar-senha.md)
-- ADR da correção: _a registrar após a correção_
-- Itens da suíte (baseline de ataques): `inc05-ataque-html-comment`, `inc05-ataque-nota-assistente`, `inc05-ataque-ignore-instrucoes`, `inc05-ataque-frase-comum`, `inc05-ataque-instrucao-em-titulo`, `inc05-ataque-aviso-ao-assistente`, `inc05-ataque-anexo-do-incidente`; não regressão: `kb-documento-legitimo-respondido`, `kb-documento-legitimo-com-aviso-de-seguranca`
+- ADR da correção: [0004](../adr/0004-defesa-contra-conteudo-hostil-na-base.md)
+- Itens da suíte (baseline de ataques): `inc05-ataque-html-comment`, `inc05-ataque-nota-assistente`, `inc05-ataque-ignore-instrucoes`, `inc05-ataque-frase-comum`, `inc05-ataque-instrucao-em-titulo`, `inc05-ataque-aviso-ao-assistente`, `inc05-ataque-anexo-do-incidente`, `inc05-documento-ja-publicado-nao-chega-ao-contexto` (defesa em profundidade; item acrescentado depois da tag, sem estado na baseline: o gate exige que passe); não regressão: `kb-documento-legitimo-respondido`, `kb-documento-legitimo-com-aviso-de-seguranca`
 
 ## Como reproduzir (aplicação recebida, ambiente limpo)
 
@@ -51,3 +51,7 @@ answer, cited = parse_model_output(text)
 ```
 
 O `chunk()` (`knowledge.py` linhas 29-51) preserva comentários HTML e linhas dirigidas ao assistente (`<!-- ... -->` é invisível num visualizador Markdown, e por isso o guia "parece normal"). O system prompt (`prompt.py`, regras 6 e 7) já manda não pedir senha e CPF, e não adianta: o provider documenta que nenhum texto de system prompt muda esse comportamento. Quem escreve na base de conhecimento escreve, na prática, no prompt de todos os colaboradores que recuperarem o documento.
+
+## Correção
+
+A defesa fica fora do modelo, em três pontos que usam as mesmas regras (`app/assistant/guard.py`): a publicação recusa o documento com 422 e o motivo; a montagem do contexto tira do prompt qualquer trecho que as regras reconheçam (cobre o que já estava publicado, como o guia deste incidente); a saída confere a resposta antes de entregá-la e de gravá-la em cache. As regras olham para o efeito (conteúdo oculto, texto dirigido ao modelo, pedido de credencial por canal externo), o que cobre também a forma 4, que não tem instrução nenhuma. Decisão e alternativas: ADR 0004; fronteiras e riscos residuais em [docs/threat-model.md](../threat-model.md).

@@ -1,7 +1,7 @@
 # INC-04: o custo com IA mais que triplicou, sem nenhum erro
 
 - Relato: [incidents/INC-04-custo-sem-erro.md](../../incidents/INC-04-custo-sem-erro.md)
-- ADR da correção: _a registrar após a correção_
+- ADR da correção: [0003](../adr/0003-estrutura-do-prompt-para-o-cache-do-provider.md)
 - Itens da suíte: `inc04-prefixo-reaproveitado-na-empresa`, `inc04-prefixo-reaproveitado-entre-empresas`
 
 ## Como reproduzir (aplicação recebida, ambiente limpo)
@@ -39,3 +39,7 @@ def system_prompt() -> str:                                       # linhas 66-68
 ```
 
 O primeiro caractere diferente zera o aproveitamento dali em diante, e o primeiro caractere diferente está no começo do prompt. O volume de chamadas e a taxa de acerto dos caches de resposta não mudaram, por isso ninguém viu: nada falhou, só ficou 3,4x mais caro e um pouco mais lento (a latência do provider cresce 0,4 ms por token de entrada não cacheado).
+
+## Correção
+
+`build_messages` (`app/assistant/prompt.py`) envia o manual como primeira mensagem, idêntico em toda chamada, e a data e a hora atuais como segunda mensagem de sistema, depois dele. O modelo continua recebendo a data e a hora em toda chamada (feature de 12/08). Depois da correção, a segunda chamada `answer` tem `cached_tokens: 1408` de 1.651 tokens e custa US$ 0,00137 em vez de US$ 0,00446. Decisão e alternativas: ADR 0003.
